@@ -59,6 +59,23 @@ const OPEN_TO_ANY_KEY = [
   "POST /v1/github/check-installation", // CLI: read-only despite the POST
 ];
 
+/** No recognized auth preHandler. A route showing up here is public, or hides its auth from this test. */
+const PUBLIC_ROUTES = [
+  "GET /v1/auth/callback",
+  "GET /v1/auth/device/verify",
+  "GET /v1/auth/github/start",
+  "GET /v1/billing/prices",
+  "GET /v1/health",
+  "GET /v1/integrations",
+  "GET /v1/integrations/:provider/callback",
+  "POST /v1/auth/device/poll",
+  "POST /v1/auth/device/start",
+  "POST /v1/auth/device/verify",
+  "POST /v1/auth/logout",
+  "POST /v1/billing/webhook",
+  "POST /v1/github/webhook",
+];
+
 /** Signed-in users only: refused even to a key holding every scope. */
 const CLOSED_TO_ALL_KEYS = [
   "GET /v1/activity",
@@ -79,15 +96,18 @@ const CLOSED_TO_ALL_KEYS = [
 describe("API key access to every authenticated route", () => {
   let app: FastifyInstance;
   const routes: { method: string; url: string }[] = [];
+  const withoutAuth: string[] = [];
 
   beforeAll(async () => {
     app = await createTestApp();
     app.addHook("onRoute", (route: RouteOptions) => {
       // By name, so wrappers of authenticateGitHub (authenticateAuthorizeRequest) count too
       const handlers = [route.preHandler].flat() as (((...args: never[]) => unknown) | undefined)[];
-      if (!handlers.some((handler) => handler?.name.startsWith("authenticate"))) return;
+      const authenticated = handlers.some((handler) => handler?.name.startsWith("authenticate"));
       for (const method of [route.method].flat()) {
-        if (method !== "HEAD") routes.push({ method, url: route.url });
+        if (method === "HEAD") continue;
+        if (authenticated) routes.push({ method, url: route.url });
+        else withoutAuth.push(`${method} ${route.url}`);
       }
     });
     await app.register(apiV1Routes, { prefix: "/v1" });
@@ -115,6 +135,10 @@ describe("API key access to every authenticated route", () => {
   it("finds the routes", () => {
     expect(routes.length).toBeGreaterThan(50);
     expect(routes).toContainEqual({ method: "GET", url: "/v1/integrations/:provider/authorize" });
+  });
+
+  it("knows every route that has no recognized authentication", () => {
+    expect(withoutAuth.sort()).toEqual(PUBLIC_ROUTES);
   });
 
   it("refuses a key without the route's scope", async () => {
