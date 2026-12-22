@@ -49,7 +49,7 @@ kw_live_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0
 | `delete:secrets` | Delete secrets, trash operations, delete vaults |
 | `admin:api-keys` | List/revoke API keys |
 
-No scope covers billing, organizations, permissions, activity logs, security alerts or your personal exposure report: these require a signed-in user, and API keys get a `403`.
+No scope covers billing, creating API keys, organization settings, activity logs, security alerts or your personal exposure report: these require a signed-in user, and API keys get a `403`.
 
 :::tip Least Privilege
 For CI/CD pipelines that only need to pull secrets, use only `read:secrets` scope.

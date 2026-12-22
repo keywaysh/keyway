@@ -48,7 +48,7 @@ vi.mock("../../src/utils/tokenEncryption", () => ({
 }));
 
 import { apiV1Routes } from "../../src/api/v1";
-import { authenticateGitHub } from "../../src/middleware/auth";
+import { API_KEY_SCOPES } from "../../src/utils/apiKeys";
 
 /** Any valid key may call these, whatever its scopes. */
 const OPEN_TO_ANY_KEY = [
@@ -59,6 +59,23 @@ const OPEN_TO_ANY_KEY = [
   "POST /v1/github/check-installation", // CLI: read-only despite the POST
 ];
 
+/** Signed-in users only: refused even to a key holding every scope. */
+const CLOSED_TO_ALL_KEYS = [
+  "GET /v1/activity",
+  "GET /v1/billing/subscription",
+  "GET /v1/github/available-orgs",
+  "GET /v1/github/installations",
+  "GET /v1/users/me/exposure",
+  "GET /v1/users/me/exposure/:username",
+  "GET /v1/users/me/security/access-log",
+  "GET /v1/users/me/security/alerts",
+  "GET /v1/users/me/security/overview",
+  "GET /v1/vaults/:owner/:repo/security/alerts",
+  "POST /v1/api-keys",
+  "POST /v1/billing/create-checkout-session",
+  "POST /v1/billing/manage",
+];
+
 describe("API key access to every authenticated route", () => {
   let app: FastifyInstance;
   const routes: { method: string; url: string }[] = [];
@@ -66,7 +83,9 @@ describe("API key access to every authenticated route", () => {
   beforeAll(async () => {
     app = await createTestApp();
     app.addHook("onRoute", (route: RouteOptions) => {
-      if (![route.preHandler].flat().includes(authenticateGitHub as never)) return;
+      // By name, so wrappers of authenticateGitHub (authenticateAuthorizeRequest) count too
+      const handlers = [route.preHandler].flat() as (((...args: never[]) => unknown) | undefined)[];
+      if (!handlers.some((handler) => handler?.name.startsWith("authenticate"))) return;
       for (const method of [route.method].flat()) {
         if (method !== "HEAD") routes.push({ method, url: route.url });
       }
@@ -95,10 +114,17 @@ describe("API key access to every authenticated route", () => {
 
   it("finds the routes", () => {
     expect(routes.length).toBeGreaterThan(50);
+    expect(routes).toContainEqual({ method: "GET", url: "/v1/integrations/:provider/authorize" });
   });
 
   it("refuses a key without the route's scope", async () => {
     expect(await reachableWith([], routes)).toEqual(OPEN_TO_ANY_KEY);
+  });
+
+  it("refuses session-only routes even to a key with every scope", async () => {
+    const closed = routes.filter((r) => CLOSED_TO_ALL_KEYS.includes(`${r.method} ${r.url}`));
+    expect(closed).toHaveLength(CLOSED_TO_ALL_KEYS.length);
+    expect(await reachableWith([...API_KEY_SCOPES], closed)).toEqual([]);
   });
 
   it("never lets a read:secrets key through a mutating route", async () => {
