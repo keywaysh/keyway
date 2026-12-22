@@ -2,7 +2,7 @@ import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import * as crypto from "crypto";
 import { z } from "zod";
 import { config } from "../../../config";
-import { authenticateGitHub } from "../../../middleware/auth";
+import { authenticateGitHub, rejectApiKeyAuth } from "../../../middleware/auth";
 import {
   checkInstallationStatus,
   createInstallation,
@@ -108,7 +108,7 @@ export async function githubRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/installations",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeyAuth("list GitHub organizations")],
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const vcsUser = request.vcsUser || request.githubUser;
@@ -152,7 +152,7 @@ export async function githubRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/available-orgs",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeyAuth("list GitHub organizations")],
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const vcsUser = request.vcsUser || request.githubUser;

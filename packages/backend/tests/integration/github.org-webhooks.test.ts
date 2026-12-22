@@ -37,6 +37,7 @@ vi.mock("../../src/config", () => ({
 }));
 
 vi.mock("../../src/middleware/auth", () => ({
+  rejectApiKeyAuth: vi.fn(() => async () => {}),
   authenticateGitHub: vi.fn(),
 }));
 

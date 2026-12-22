@@ -45,9 +45,11 @@ kw_live_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0
 | Scope | Permissions |
 |-------|-------------|
 | `read:secrets` | Pull secrets, list vaults, view secret values |
-| `write:secrets` | Push secrets, create/update vaults and secrets |
+| `write:secrets` | Push secrets, create/update vaults and secrets, sync with providers (both directions) |
 | `delete:secrets` | Delete secrets, trash operations, delete vaults |
 | `admin:api-keys` | List/revoke API keys |
+
+No scope covers billing, organizations, permissions, activity logs, security alerts or your personal exposure report: these require a signed-in user, and API keys get a `403`.
 
 :::tip Least Privilege
 For CI/CD pipelines that only need to pull secrets, use only `read:secrets` scope.
@@ -436,7 +438,7 @@ GET /v1/users/me/usage
 GET /v1/activity?limit=50&offset=0
 ```
 
-Returns paginated activity logs for the current user. See [Security](./security#activity-logs) for details.
+Returns paginated activity logs for the current user. Requires a signed-in user (API keys are refused). See [Security](./security#activity-logs) for details.
 
 ---
 

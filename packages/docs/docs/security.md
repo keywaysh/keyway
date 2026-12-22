@@ -188,6 +188,8 @@ Keyway logs all secret access and modifications.
 GET /v1/activity?limit=50&offset=0
 ```
 
+Requires a signed-in user: API keys are refused.
+
 Returns:
 ```json
 {

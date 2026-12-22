@@ -17,7 +17,7 @@ import {
 import { getEffectivePlanForUser } from "../../../services/trial.service";
 import { PlanLimitError } from "../../../lib";
 
-/** The security dashboard (alerts, access log with IPs) is for an interactive session. */
+/** The security dashboard (alerts, access log with IPs, exposure) is for an interactive session. */
 const rejectApiKeys = rejectApiKeyAuth("read the security dashboard");
 
 /**
@@ -252,7 +252,7 @@ export async function usersRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/me/exposure",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeys],
     },
     async (request, reply) => {
       const vcsUser = request.vcsUser || request.githubUser!;
@@ -299,7 +299,7 @@ export async function usersRoutes(fastify: FastifyInstance) {
   fastify.get<{ Params: { username: string } }>(
     "/me/exposure/:username",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeys],
     },
     async (request, reply) => {
       const { username } = request.params;

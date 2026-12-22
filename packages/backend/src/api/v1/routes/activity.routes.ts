@@ -1,5 +1,5 @@
 import { FastifyInstance } from "fastify";
-import { authenticateGitHub } from "../../../middleware/auth";
+import { authenticateGitHub, rejectApiKeyAuth } from "../../../middleware/auth";
 import { db, users } from "../../../db";
 import { eq, and } from "drizzle-orm";
 import { sendPaginatedData, parsePagination, buildPaginationMeta } from "../../../lib";
@@ -17,7 +17,7 @@ export async function activityRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeyAuth("read activity logs")],
     },
     async (request, reply) => {
       const vcsUser = request.vcsUser || request.githubUser!;
