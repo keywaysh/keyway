@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { eq, and } from "drizzle-orm";
-import { authenticateGitHub } from "../../../middleware/auth";
+import { authenticateGitHub, rejectApiKeyAuth } from "../../../middleware/auth";
 import { db, users } from "../../../db";
 import {
   isStripeEnabled,
@@ -41,6 +41,9 @@ const createCheckoutSessionSchema = z.object({
 const manageSchema = z.object({
   returnUrl: z.string().url("Valid return URL required"),
 });
+
+/** Billing is for an interactive session: no API key scope covers it. */
+const rejectApiKeys = rejectApiKeyAuth("manage billing");
 
 function toApiPrice(price: ResolvedPrice | null | undefined) {
   if (!price) {
@@ -94,7 +97,7 @@ export async function billingRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/subscription",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeys],
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const vcsUser = request.vcsUser || request.githubUser!;
@@ -160,7 +163,7 @@ export async function billingRoutes(fastify: FastifyInstance) {
   fastify.post(
     "/create-checkout-session",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeys],
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const vcsUser = request.vcsUser || request.githubUser!;
@@ -252,7 +255,7 @@ export async function billingRoutes(fastify: FastifyInstance) {
   fastify.post(
     "/manage",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeys],
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const vcsUser = request.vcsUser || request.githubUser!;

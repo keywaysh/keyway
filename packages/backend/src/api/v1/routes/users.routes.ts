@@ -1,5 +1,5 @@
 import { FastifyInstance } from "fastify";
-import { authenticateGitHub } from "../../../middleware/auth";
+import { authenticateGitHub, rejectApiKeyAuth } from "../../../middleware/auth";
 import { db, users } from "../../../db";
 import { eq, and } from "drizzle-orm";
 import { sendData, ForbiddenError } from "../../../lib";
@@ -16,6 +16,9 @@ import {
 } from "../../../services/exposure.service";
 import { getEffectivePlanForUser } from "../../../services/trial.service";
 import { PlanLimitError } from "../../../lib";
+
+/** The security dashboard (alerts, access log with IPs) is for an interactive session. */
+const rejectApiKeys = rejectApiKeyAuth("read the security dashboard");
 
 /**
  * User routes
@@ -130,7 +133,7 @@ export async function usersRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/me/security/alerts",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeys],
     },
     async (request, reply) => {
       const vcsUser = request.vcsUser || request.githubUser!;
@@ -181,7 +184,7 @@ export async function usersRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/me/security/overview",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeys],
     },
     async (request, reply) => {
       const vcsUser = request.vcsUser || request.githubUser!;
@@ -217,7 +220,7 @@ export async function usersRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/me/security/access-log",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, rejectApiKeys],
     },
     async (request, reply) => {
       const vcsUser = request.vcsUser || request.githubUser!;
