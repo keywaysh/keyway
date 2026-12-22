@@ -53,6 +53,7 @@ vi.mock('../../src/middleware/auth', () => ({
       username: 'testuser',
     };
   }),
+  rejectApiKeyAuth: vi.fn(() => async () => {}),
   requireApiKeyScope: vi.fn(() => async () => {
     // Allow access by default in tests
   }),

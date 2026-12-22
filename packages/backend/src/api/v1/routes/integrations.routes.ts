@@ -7,7 +7,6 @@ import { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import { z } from "zod";
 import { authenticateGitHub, requireApiKeyScope } from "../../../middleware/auth";
-import { hasRequiredScopes } from "../../../utils/apiKeys";
 import { getProvider, getAvailableProviders } from "../../../services/providers";
 import {
   listConnections,
@@ -896,7 +895,7 @@ export async function integrationsRoutes(fastify: FastifyInstance) {
   fastify.post(
     "/vaults/:owner/:repo/sync/link",
     {
-      preHandler: [authenticateGitHub, requireApiKeyScope("read:secrets")],
+      preHandler: [authenticateGitHub, requireApiKeyScope("write:secrets")],
     },
     async (request, reply) => {
       const { owner, repo } = request.params as { owner: string; repo: string };
@@ -1104,26 +1103,17 @@ export async function integrationsRoutes(fastify: FastifyInstance) {
 
   /**
    * POST /vaults/:owner/:repo/sync
-   * Execute a sync operation
+   * Execute a sync operation. API keys need write:secrets in both directions: a pull
+   * writes to the vault, a push overwrites (and can delete) the provider's variables.
    */
   fastify.post(
     "/vaults/:owner/:repo/sync",
     {
-      preHandler: [authenticateGitHub],
+      preHandler: [authenticateGitHub, requireApiKeyScope("write:secrets")],
     },
     async (request, reply) => {
       const { owner, repo } = request.params as { owner: string; repo: string };
       const body = SyncBodySchema.parse(request.body);
-
-      // Validate API key scopes based on sync direction
-      // Push (Keyway → Provider) = reading secrets from Keyway
-      // Pull (Provider → Keyway) = writing secrets to Keyway
-      if (request.apiKey) {
-        const requiredScope = body.direction === "push" ? "read:secrets" : "write:secrets";
-        if (!hasRequiredScopes(request.apiKey.scopes, [requiredScope])) {
-          throw new ForbiddenError(`API key missing required scope: ${requiredScope}`);
-        }
-      }
 
       const user = await db.query.users.findFirst({
         where: and(

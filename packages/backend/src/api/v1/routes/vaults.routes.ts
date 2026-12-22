@@ -4,6 +4,7 @@ import {
   authenticateGitHub,
   requireAdminAccess,
   requireAdminOrOwnerAccess,
+  rejectApiKeyAuth,
   requireApiKeyScope,
 } from "../../../middleware/auth";
 import {
@@ -1973,7 +1974,7 @@ export async function vaultsRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/:owner/:repo/security/alerts",
     {
-      preHandler: [authenticateGitHub, requireApiKeyScope("read:secrets")],
+      preHandler: [authenticateGitHub, rejectApiKeyAuth("read security alerts")],
     },
     async (request, reply) => {
       const params = request.params as { owner: string; repo: string };

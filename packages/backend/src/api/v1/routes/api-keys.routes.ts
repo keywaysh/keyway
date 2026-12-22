@@ -1,6 +1,6 @@
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { authenticateGitHub, requireApiKeyScope } from "../../../middleware/auth";
+import { authenticateGitHub, rejectApiKeyAuth, requireApiKeyScope } from "../../../middleware/auth";
 import { db, users, apiKeys } from "../../../db";
 import { eq, and } from "drizzle-orm";
 import { sendData, NotFoundError, BadRequestError } from "../../../lib";
@@ -30,12 +30,14 @@ const ApiKeyIdParamsSchema = z.object({
 export async function apiKeysRoutes(fastify: FastifyInstance) {
   /**
    * POST /
-   * Create a new API key
+   * Create a new API key. Signed-in users only: a key allowed to create keys could
+   * mint one with more scopes, no expiry and no IP restriction, which would also
+   * outlive its own revocation.
    */
   fastify.post(
     "/",
     {
-      preHandler: [authenticateGitHub, requireApiKeyScope("admin:api-keys")],
+      preHandler: [authenticateGitHub, rejectApiKeyAuth("create API keys")],
     },
     async (request, reply) => {
       const body = CreateApiKeySchema.parse(request.body);

@@ -56,6 +56,7 @@ vi.mock('../../src/services', () => ({
 
 // Mock auth middleware (async for Fastify 5)
 vi.mock('../../src/middleware/auth', () => ({
+  rejectApiKeyAuth: vi.fn(() => async () => {}),
   authenticateGitHub: vi.fn(async (request: any) => {
     request.vcsUser = {
       forgeType: mockUser.forgeType,

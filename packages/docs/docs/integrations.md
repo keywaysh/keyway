@@ -100,6 +100,8 @@ POST /v1/integrations/vaults/:owner/:repo/sync
 }
 ```
 
+With an API key, this needs the `write:secrets` scope in both directions: a push overwrites the provider's variables.
+
 ### Delete Connection
 
 ```http

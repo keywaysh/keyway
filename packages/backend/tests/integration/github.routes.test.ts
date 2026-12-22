@@ -64,6 +64,7 @@ vi.mock('../../src/db', () => ({
 
 // Mock authentication
 vi.mock('../../src/middleware/auth', () => ({
+  rejectApiKeyAuth: vi.fn(() => async () => {}),
   authenticateGitHub: vi.fn().mockImplementation(async (request) => {
     request.accessToken = 'mock-token';
     request.githubUser = {

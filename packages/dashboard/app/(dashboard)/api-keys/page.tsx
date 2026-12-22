@@ -58,7 +58,7 @@ const AVAILABLE_SCOPES: { id: ApiKeyScope; label: string; description: string }[
   { id: 'read:secrets', label: 'Read Secrets', description: 'Pull secrets and list vaults' },
   { id: 'write:secrets', label: 'Write Secrets', description: 'Push secrets and create vaults' },
   { id: 'delete:secrets', label: 'Delete Secrets', description: 'Delete secrets and vaults' },
-  { id: 'admin:api-keys', label: 'Manage API Keys', description: 'Create and revoke API keys' },
+  { id: 'admin:api-keys', label: 'Manage API Keys', description: 'List and revoke API keys' },
 ]
 
 const EXPIRATION_OPTIONS = [
