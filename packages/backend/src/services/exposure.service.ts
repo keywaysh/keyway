@@ -166,6 +166,7 @@ export async function getExposureForUser(
   const accesses = await db.query.secretAccesses.findMany({
     where: and(eq(secretAccesses.username, username), inOrg(orgId)),
     orderBy: [desc(secretAccesses.lastAccessedAt)],
+    with: { vault: { columns: { repoFullName: true } } },
   });
 
   if (accesses.length === 0) {
@@ -175,18 +176,26 @@ export async function getExposureForUser(
   // Get user info from first access (or from the user if they still exist)
   const firstAccess = accesses[0];
 
-  // Group by vault
-  const vaultMap = new Map<string, ExposureSecretDetail[]>();
+  // Group by vault identity, shown under the vault's current name: each access
+  // record keeps the repository name it had at access time, so a vault renamed
+  // on GitHub would otherwise appear once per name.
+  const vaultMap = new Map<string, ExposureVaultGroup>();
   let firstAccessDate: Date | null = null;
   let lastAccessDate: Date | null = null;
 
   for (const access of accesses) {
-    const vaultKey = access.repoFullName;
-    if (!vaultMap.has(vaultKey)) {
-      vaultMap.set(vaultKey, []);
+    const vaultKey = access.vaultId ?? access.repoFullName;
+    let group = vaultMap.get(vaultKey);
+    if (!group) {
+      group = {
+        vaultId: access.vaultId,
+        repoFullName: access.vault?.repoFullName ?? access.repoFullName,
+        secrets: [],
+      };
+      vaultMap.set(vaultKey, group);
     }
 
-    vaultMap.get(vaultKey)!.push({
+    group.secrets.push({
       secretId: access.secretId,
       key: access.secretKey,
       environment: access.environment,
@@ -205,17 +214,7 @@ export async function getExposureForUser(
     }
   }
 
-  const vaultGroups: ExposureVaultGroup[] = Array.from(vaultMap.entries()).map(
-    ([repoFullName, secrets]) => {
-      // Get vaultId from any access in this group
-      const vaultAccess = accesses.find((a) => a.repoFullName === repoFullName);
-      return {
-        vaultId: vaultAccess?.vaultId || null,
-        repoFullName,
-        secrets,
-      };
-    }
-  );
+  const vaultGroups = Array.from(vaultMap.values());
 
   return {
     user: {

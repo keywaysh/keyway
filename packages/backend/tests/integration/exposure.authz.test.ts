@@ -353,3 +353,29 @@ describe("exposure routes require read:secrets for API keys", () => {
     });
   }
 });
+
+// ============================================================================
+// report scope: the org's id, never its login
+// ============================================================================
+
+describe("exposure reports are scoped to the organization's id", () => {
+  // A login can be re-registered after a rename and access records keep the old
+  // repository name, so the routes must hand the services the org id.
+  beforeEach(() => {
+    mocks.getOrgMembership.mockResolvedValue({ role: "admin", state: "active", user: aliceOnGitHub });
+  });
+
+  it("GET /orgs/:org/exposure passes org.id to the report", async () => {
+    const res = await app.inject({ method: "GET", url: "/v1/orgs/acme/exposure" });
+
+    expect(res.statusCode).toBe(200);
+    expect(mocks.getExposureForOrg).toHaveBeenCalledWith(org.id, expect.any(Object));
+  });
+
+  it("GET /orgs/:org/exposure/:username passes the username and org.id to the report", async () => {
+    const res = await app.inject({ method: "GET", url: "/v1/orgs/acme/exposure/bob" });
+
+    expect(res.statusCode).toBe(200);
+    expect(mocks.getExposureForUser).toHaveBeenCalledWith("bob", org.id);
+  });
+});

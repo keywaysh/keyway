@@ -8,7 +8,8 @@ vi.mock("../../src/utils/sharedLogger", () => ({
 }));
 
 import { db } from "../../src/db";
-import { organizations, secretAccesses } from "../../src/db/schema";
+import { organizations, secretAccesses, vaults } from "../../src/db/schema";
+import { eq } from "drizzle-orm";
 import { getExposureForOrg, getExposureForUser } from "../../src/services/exposure.service";
 
 /**
@@ -116,6 +117,26 @@ describe("Exposure report is scoped to the organization, not its login (real DB)
 
     expect(report.users).toEqual([]);
     expect(report.summary.users).toBe(0);
+  });
+
+  it("counts a renamed vault once, under its current name", async () => {
+    // One record from before the org rename, one from after: same vault, two names.
+    const { bob, original, victimVault } = await renamedOrgScenario();
+    await db
+      .update(vaults)
+      .set({ repoFullName: "acme-labs/payments" })
+      .where(eq(vaults.id, victimVault.id));
+    await recordAccess(bob, victimVault, "DATABASE_URL", "acme-labs/payments");
+
+    const userReport = await getExposureForUser(bob.username, original.id);
+
+    expect(userReport?.summary.totalVaultsAccessed).toBe(1);
+    expect(userReport?.vaults).toHaveLength(1);
+    expect(userReport?.vaults[0].repoFullName).toBe("acme-labs/payments");
+    expect(userReport?.vaults[0].secrets.map((s) => s.key).sort()).toEqual([
+      "DATABASE_URL",
+      "STRIPE_SECRET_KEY",
+    ]);
   });
 
   it("does not show a renamed personal account's records to an org that took its old login", async () => {
