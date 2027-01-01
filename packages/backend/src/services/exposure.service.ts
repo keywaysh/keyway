@@ -145,19 +145,28 @@ export async function recordSecretAccess(
 // ============ QUERY FUNCTIONS ============
 
 /**
+ * Accesses to the vaults of one Keyway organization, whatever its login is or was.
+ * Never filter on `repo_full_name`: it is a snapshot of the name at access time, and
+ * after a rename the old login can belong to someone else.
+ */
+const inOrg = (orgId: string) =>
+  inArray(
+    secretAccesses.vaultId,
+    db.select({ id: vaults.id }).from(vaults).where(eq(vaults.orgId, orgId))
+  );
+
+/**
  * Get exposure report for a specific user in an organization
  */
 export async function getExposureForUser(
   username: string,
-  orgRepoPrefix: string
+  orgId: string
 ): Promise<ExposureUserReport | null> {
-  // Get all accesses for this username in org repos
+  // Get all accesses for this username in the org's vaults
   const accesses = await db.query.secretAccesses.findMany({
-    where: and(
-      eq(secretAccesses.username, username),
-      sql`${secretAccesses.repoFullName} LIKE ${orgRepoPrefix + "%"}`
-    ),
+    where: and(eq(secretAccesses.username, username), inOrg(orgId)),
     orderBy: [desc(secretAccesses.lastAccessedAt)],
+    with: { vault: { columns: { repoFullName: true } } },
   });
 
   if (accesses.length === 0) {
@@ -167,18 +176,26 @@ export async function getExposureForUser(
   // Get user info from first access (or from the user if they still exist)
   const firstAccess = accesses[0];
 
-  // Group by vault
-  const vaultMap = new Map<string, ExposureSecretDetail[]>();
+  // Group by vault identity, shown under the vault's current name: each access
+  // record keeps the repository name it had at access time, so a vault renamed
+  // on GitHub would otherwise appear once per name.
+  const vaultMap = new Map<string, ExposureVaultGroup>();
   let firstAccessDate: Date | null = null;
   let lastAccessDate: Date | null = null;
 
   for (const access of accesses) {
-    const vaultKey = access.repoFullName;
-    if (!vaultMap.has(vaultKey)) {
-      vaultMap.set(vaultKey, []);
+    const vaultKey = access.vaultId ?? access.repoFullName;
+    let group = vaultMap.get(vaultKey);
+    if (!group) {
+      group = {
+        vaultId: access.vaultId,
+        repoFullName: access.vault?.repoFullName ?? access.repoFullName,
+        secrets: [],
+      };
+      vaultMap.set(vaultKey, group);
     }
 
-    vaultMap.get(vaultKey)!.push({
+    group.secrets.push({
       secretId: access.secretId,
       key: access.secretKey,
       environment: access.environment,
@@ -197,17 +214,7 @@ export async function getExposureForUser(
     }
   }
 
-  const vaultGroups: ExposureVaultGroup[] = Array.from(vaultMap.entries()).map(
-    ([repoFullName, secrets]) => {
-      // Get vaultId from any access in this group
-      const vaultAccess = accesses.find((a) => a.repoFullName === repoFullName);
-      return {
-        vaultId: vaultAccess?.vaultId || null,
-        repoFullName,
-        secrets,
-      };
-    }
-  );
+  const vaultGroups = Array.from(vaultMap.values());
 
   return {
     user: {
@@ -229,7 +236,7 @@ export async function getExposureForUser(
  * Get org-level exposure summary
  */
 export async function getExposureForOrg(
-  orgRepoPrefix: string,
+  orgId: string,
   options?: {
     startDate?: Date;
     endDate?: Date;
@@ -239,7 +246,7 @@ export async function getExposureForOrg(
   }
 ): Promise<ExposureOrgSummary> {
   // Build where conditions
-  const conditions = [sql`${secretAccesses.repoFullName} LIKE ${orgRepoPrefix + "%"}`];
+  const conditions = [inOrg(orgId)];
 
   if (options?.startDate) {
     conditions.push(gte(secretAccesses.lastAccessedAt, options.startDate));

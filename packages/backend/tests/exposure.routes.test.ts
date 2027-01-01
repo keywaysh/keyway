@@ -94,14 +94,14 @@ describe('Exposure Routes Authorization', () => {
       };
       vi.mocked(getExposureForOrg).mockResolvedValue(mockExposureData);
 
-      const result = await getExposureForOrg('testorg/', {
+      const result = await getExposureForOrg('org-1', {
         limit: 50,
         offset: 0,
       });
 
       expect(result.summary.users).toBe(5);
       expect(result.summary.secrets).toBe(20);
-      expect(getExposureForOrg).toHaveBeenCalledWith('testorg/', {
+      expect(getExposureForOrg).toHaveBeenCalledWith('org-1', {
         limit: 50,
         offset: 0,
       });
@@ -126,7 +126,7 @@ describe('Exposure Routes Authorization', () => {
       };
       vi.mocked(getExposureForUser).mockResolvedValue(mockReport);
 
-      const result = await getExposureForUser('testuser', 'testorg/');
+      const result = await getExposureForUser('testuser', 'org-1');
 
       expect(result).not.toBeNull();
       expect(result!.user.username).toBe('testuser');
@@ -136,7 +136,7 @@ describe('Exposure Routes Authorization', () => {
     it('should return null when user has no access records', async () => {
       vi.mocked(getExposureForUser).mockResolvedValue(null);
 
-      const result = await getExposureForUser('unknownuser', 'testorg/');
+      const result = await getExposureForUser('unknownuser', 'org-1');
 
       expect(result).toBeNull();
     });

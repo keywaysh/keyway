@@ -206,7 +206,7 @@ describe('Exposure Service', () => {
     it('should return null when no accesses found', async () => {
       vi.mocked(db.query.secretAccesses.findMany).mockResolvedValueOnce([]);
 
-      const result = await getExposureForUser('unknownuser', 'testorg/');
+      const result = await getExposureForUser('unknownuser', 'org-1');
 
       expect(result).toBeNull();
     });
@@ -243,7 +243,7 @@ describe('Exposure Service', () => {
 
       vi.mocked(db.query.secretAccesses.findMany).mockResolvedValueOnce(mockAccesses);
 
-      const result = await getExposureForUser('testuser', 'testorg/');
+      const result = await getExposureForUser('testuser', 'org-1');
 
       expect(result).not.toBeNull();
       expect(result!.user.username).toBe('testuser');
@@ -252,8 +252,8 @@ describe('Exposure Service', () => {
       expect(result!.summary.totalVaultsAccessed).toBe(2);
     });
 
-    it('should filter by org repo prefix', async () => {
-      await getExposureForUser('testuser', 'myorg/');
+    it('should scope the query to the org', async () => {
+      await getExposureForUser('testuser', 'org-1');
 
       expect(db.query.secretAccesses.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -271,7 +271,7 @@ describe('Exposure Service', () => {
     it('should call db.select to query user stats', async () => {
       // Just verify the function calls db.select - full integration tested separately
       try {
-        await getExposureForOrg('testorg/');
+        await getExposureForOrg('org-1');
       } catch {
         // Expected to fail with mock, but we verify the call was made
       }
