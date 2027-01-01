@@ -83,10 +83,9 @@ export async function exposureRoutes(fastify: FastifyInstance) {
         );
       }
 
-      // Build org repo prefix for filtering (e.g., "myorg/")
-      const orgRepoPrefix = `${orgLogin}/`;
-
-      const exposureData = await getExposureForOrg(orgRepoPrefix, {
+      // Scoped by the org's id, never by its login: a login can be re-registered
+      // by someone else after a rename, and access records keep the old name.
+      const exposureData = await getExposureForOrg(org.id, {
         startDate: startDate ? new Date(startDate) : undefined,
         endDate: endDate ? new Date(endDate) : undefined,
         vaultId: vaultId || undefined,
@@ -146,10 +145,7 @@ export async function exposureRoutes(fastify: FastifyInstance) {
         );
       }
 
-      // Build org repo prefix for filtering
-      const orgRepoPrefix = `${orgLogin}/`;
-
-      const exposureReport = await getExposureForUser(username, orgRepoPrefix);
+      const exposureReport = await getExposureForUser(username, org.id);
 
       if (!exposureReport) {
         throw new NotFoundError(

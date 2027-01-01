@@ -145,18 +145,26 @@ export async function recordSecretAccess(
 // ============ QUERY FUNCTIONS ============
 
 /**
+ * Accesses to the vaults of one Keyway organization, whatever its login is or was.
+ * Never filter on `repo_full_name`: it is a snapshot of the name at access time, and
+ * after a rename the old login can belong to someone else.
+ */
+const inOrg = (orgId: string) =>
+  inArray(
+    secretAccesses.vaultId,
+    db.select({ id: vaults.id }).from(vaults).where(eq(vaults.orgId, orgId))
+  );
+
+/**
  * Get exposure report for a specific user in an organization
  */
 export async function getExposureForUser(
   username: string,
-  orgRepoPrefix: string
+  orgId: string
 ): Promise<ExposureUserReport | null> {
-  // Get all accesses for this username in org repos
+  // Get all accesses for this username in the org's vaults
   const accesses = await db.query.secretAccesses.findMany({
-    where: and(
-      eq(secretAccesses.username, username),
-      sql`${secretAccesses.repoFullName} LIKE ${orgRepoPrefix + "%"}`
-    ),
+    where: and(eq(secretAccesses.username, username), inOrg(orgId)),
     orderBy: [desc(secretAccesses.lastAccessedAt)],
   });
 
@@ -229,7 +237,7 @@ export async function getExposureForUser(
  * Get org-level exposure summary
  */
 export async function getExposureForOrg(
-  orgRepoPrefix: string,
+  orgId: string,
   options?: {
     startDate?: Date;
     endDate?: Date;
@@ -239,7 +247,7 @@ export async function getExposureForOrg(
   }
 ): Promise<ExposureOrgSummary> {
   // Build where conditions
-  const conditions = [sql`${secretAccesses.repoFullName} LIKE ${orgRepoPrefix + "%"}`];
+  const conditions = [inOrg(orgId)];
 
   if (options?.startDate) {
     conditions.push(gte(secretAccesses.lastAccessedAt, options.startDate));
