@@ -60,10 +60,6 @@ We will:
 - Provide a detailed response within 7 days
 - Credit you in our security advisories (if desired)
 
-### Bug Bounty
-
-We reward security researchers who help us keep Keyway safe. Bounties are awarded based on severity and impact. Contact us at security@keyway.sh for details.
-
 ## For Contributors
 
 If you're contributing to Keyway, please follow these guidelines:
